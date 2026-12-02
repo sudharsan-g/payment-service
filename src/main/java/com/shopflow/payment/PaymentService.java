@@ -10,13 +10,18 @@ public class PaymentService {
 
     private final PaymentGateway gateway;
     private final CustomerNotifier notifier;
+    private final ApprovalService approvals;
 
-    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier) {
+    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier, ApprovalService approvals) {
         this.gateway = gateway;
         this.notifier = notifier;
+        this.approvals = approvals;
     }
 
     public PaymentStatus pay(Order order) {
+        if (approvals.requiresApproval(order)) {
+            return PaymentStatus.AWAITING_APPROVAL;
+        }
         if (!order.cardVerified()) {
             return PaymentStatus.VERIFICATION_REQUIRED;
         }
