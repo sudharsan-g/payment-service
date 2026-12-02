@@ -17,12 +17,26 @@ class PaymentServiceTest {
     @Test
     void marks_payment_failed_and_notifies_after_three_attempts() {
         AtomicInteger calls = new AtomicInteger();
-        PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return false; }, notifier);
+        PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return false; },
+                notifier, new ApprovalService());
 
-        PaymentStatus status = service.pay(new Order("o-1", "c-1", new BigDecimal("1200"), true));
+        PaymentStatus status = service.pay(new Order("o-1", "c-1", new BigDecimal("1200"), true, false));
 
         assertEquals(PaymentStatus.PAYMENT_FAILED, status);
         assertEquals(3, calls.get());
         assertEquals(List.of("o-1"), notified);
+    }
+
+    @Test
+    void orders_over_50000_wait_for_manager_approval() {
+        AtomicInteger calls = new AtomicInteger();
+        PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return true; },
+                notifier, new ApprovalService());
+
+        assertEquals(PaymentStatus.AWAITING_APPROVAL,
+                service.pay(new Order("o-2", "c-1", new BigDecimal("50001"), true, false)));
+        assertEquals(0, calls.get());
+        assertEquals(PaymentStatus.PAID,
+                service.pay(new Order("o-3", "c-1", new BigDecimal("50001"), true, true)));
     }
 }
