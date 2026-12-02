@@ -21,9 +21,9 @@ class PaymentServiceTest {
     void marks_payment_failed_and_notifies_after_three_attempts() {
         AtomicInteger calls = new AtomicInteger();
         PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return false; },
-                notifier, new ApprovalService(), recordWait);
+                notifier, recordWait);
 
-        PaymentStatus status = service.pay(new Order("o-1", "c-1", new BigDecimal("1200"), true, false));
+        PaymentStatus status = service.pay(new Order("o-1", "c-1", new BigDecimal("1200"), true, false, 0));
 
         assertEquals(PaymentStatus.PAYMENT_FAILED, status);
         assertEquals(3, calls.get());
@@ -36,24 +36,21 @@ class PaymentServiceTest {
         PaymentService service = new PaymentService((id, amount) -> {
             calls.incrementAndGet();
             throw new GatewayTimeoutException("slow");
-        }, notifier, new ApprovalService(), recordWait);
+        }, notifier, recordWait);
 
         assertEquals(PaymentStatus.PAYMENT_FAILED,
-                service.pay(new Order("o-4", "c-1", new BigDecimal("900"), true, false)));
+                service.pay(new Order("o-4", "c-1", new BigDecimal("900"), true, false, 0)));
         assertEquals(3, calls.get());
         assertEquals(List.of(Duration.ofSeconds(1), Duration.ofSeconds(2)), waits);
     }
 
     @Test
-    void orders_over_50000_wait_for_manager_approval() {
-        AtomicInteger calls = new AtomicInteger();
-        PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return true; },
-                notifier, new ApprovalService(), recordWait);
+    void returning_customers_skip_card_re_verification() {
+        PaymentService service = new PaymentService((id, amount) -> true, notifier, recordWait);
 
-        assertEquals(PaymentStatus.AWAITING_APPROVAL,
-                service.pay(new Order("o-2", "c-1", new BigDecimal("50001"), true, false)));
-        assertEquals(0, calls.get());
         assertEquals(PaymentStatus.PAID,
-                service.pay(new Order("o-3", "c-1", new BigDecimal("50001"), true, true)));
+                service.pay(new Order("o-5", "c-9", new BigDecimal("75000"), false, false, 4)));
+        assertEquals(PaymentStatus.VERIFICATION_REQUIRED,
+                service.pay(new Order("o-6", "c-2", new BigDecimal("900"), false, false, 1)));
     }
 }
