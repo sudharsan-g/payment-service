@@ -23,11 +23,15 @@ public class PaymentService {
         this.backoff = backoff;
     }
 
+    /**
+     * One-step payment for returning customers: a saved card verified before needs no new
+     * verification. Manager approval above 50,000 and card verification still apply to everyone.
+     */
     public PaymentStatus pay(Order order) {
         if (approvals.requiresApproval(order)) {
             return PaymentStatus.AWAITING_APPROVAL;
         }
-        if (!order.cardVerified()) {
+        if (!order.verifiedCard()) {
             return PaymentStatus.VERIFICATION_REQUIRED;
         }
         Duration wait = FIRST_WAIT;
