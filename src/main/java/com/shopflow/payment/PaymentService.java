@@ -2,20 +2,25 @@ package com.shopflow.payment;
 
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+
 @Service
 public class PaymentService {
 
-    /** A failed payment is tried at most 3 times in total. */
+    /** A failed payment is tried at most 3 times in total, timeouts included. */
     static final int MAX_ATTEMPTS = 3;
+    static final Duration FIRST_WAIT = Duration.ofSeconds(1);
 
     private final PaymentGateway gateway;
     private final CustomerNotifier notifier;
     private final ApprovalService approvals;
+    private final Backoff backoff;
 
-    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier, ApprovalService approvals) {
+    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier, ApprovalService approvals, Backoff backoff) {
         this.gateway = gateway;
         this.notifier = notifier;
         this.approvals = approvals;
+        this.backoff = backoff;
     }
 
     public PaymentStatus pay(Order order) {
@@ -25,9 +30,17 @@ public class PaymentService {
         if (!order.cardVerified()) {
             return PaymentStatus.VERIFICATION_REQUIRED;
         }
+        Duration wait = FIRST_WAIT;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            if (gateway.charge(order.id(), order.amount())) {
-                return PaymentStatus.PAID;
+            try {
+                if (gateway.charge(order.id(), order.amount())) {
+                    return PaymentStatus.PAID;
+                }
+            } catch (GatewayTimeoutException e) {
+                if (attempt < MAX_ATTEMPTS) {
+                    backoff.pause(wait); // 1 s before the 2nd attempt, 2 s before the 3rd
+                    wait = wait.multipliedBy(2);
+                }
             }
         }
         notifier.paymentFailed(order);
