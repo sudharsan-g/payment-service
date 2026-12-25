@@ -35,19 +35,28 @@ public class PaymentService {
             return PaymentStatus.VERIFICATION_REQUIRED;
         }
         Duration wait = FIRST_WAIT;
+        FailureReason reason = FailureReason.DECLINED;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 if (gateway.charge(order.id(), order.amount())) {
                     return PaymentStatus.PAID;
                 }
+                reason = FailureReason.DECLINED;
             } catch (GatewayTimeoutException e) {
+                reason = FailureReason.TIMEOUT;
                 if (attempt < MAX_ATTEMPTS) {
                     backoff.pause(wait); // 1 s before the 2nd attempt, 2 s before the 3rd
                     wait = wait.multipliedBy(2);
                 }
             }
         }
-        notifier.paymentFailed(order);
+        notifier.paymentFailed(order, failureMessage(order, reason));
         return PaymentStatus.PAYMENT_FAILED;
+    }
+
+    /** The plain-words reason, plus the gateway's code so support can look the case up. */
+    String failureMessage(Order order, FailureReason reason) {
+        String code = gateway.lastErrorCode(order.id());
+        return code == null ? reason.message() : reason.message() + " (gateway code: " + code + ")";
     }
 }
