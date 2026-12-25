@@ -2,6 +2,6 @@ package com.shopflow.payment;
 
 public enum PaymentStatus {
     PAID,
-    FAILED,
+    PAYMENT_FAILED,
     VERIFICATION_REQUIRED
 }

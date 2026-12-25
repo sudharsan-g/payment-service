@@ -5,12 +5,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class PaymentService {
 
-    static final int MAX_ATTEMPTS = 5;
+    /** A failed payment is tried at most 3 times in total. */
+    static final int MAX_ATTEMPTS = 3;
 
     private final PaymentGateway gateway;
+    private final CustomerNotifier notifier;
 
-    public PaymentService(PaymentGateway gateway) {
+    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier) {
         this.gateway = gateway;
+        this.notifier = notifier;
     }
 
     public PaymentStatus pay(Order order) {
@@ -22,6 +25,7 @@ public class PaymentService {
                 return PaymentStatus.PAID;
             }
         }
-        return PaymentStatus.FAILED;
+        notifier.paymentFailed(order);
+        return PaymentStatus.PAYMENT_FAILED;
     }
 }
