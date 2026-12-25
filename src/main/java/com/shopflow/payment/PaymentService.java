@@ -13,17 +13,25 @@ public class PaymentService {
 
     private final PaymentGateway gateway;
     private final CustomerNotifier notifier;
+    private final ApprovalService approvals;
     private final Backoff backoff;
 
-    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier, Backoff backoff) {
+    public PaymentService(PaymentGateway gateway, CustomerNotifier notifier, ApprovalService approvals, Backoff backoff) {
         this.gateway = gateway;
         this.notifier = notifier;
+        this.approvals = approvals;
         this.backoff = backoff;
     }
 
-    /** One-step payment: returning customers go straight to the gateway. */
+    /**
+     * One-step payment for returning customers: a saved card verified before needs no new
+     * verification. Manager approval above 50,000 and card verification still apply to everyone.
+     */
     public PaymentStatus pay(Order order) {
-        if (!order.returningCustomer() && !order.cardVerified()) {
+        if (approvals.requiresApproval(order)) {
+            return PaymentStatus.AWAITING_APPROVAL;
+        }
+        if (!order.verifiedCard()) {
             return PaymentStatus.VERIFICATION_REQUIRED;
         }
         Duration wait = FIRST_WAIT;
@@ -34,7 +42,7 @@ public class PaymentService {
                 }
             } catch (GatewayTimeoutException e) {
                 if (attempt < MAX_ATTEMPTS) {
-                    backoff.pause(wait);
+                    backoff.pause(wait); // 1 s before the 2nd attempt, 2 s before the 3rd
                     wait = wait.multipliedBy(2);
                 }
             }
