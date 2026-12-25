@@ -10,7 +10,7 @@ public class LogCustomerNotifier implements CustomerNotifier {
     private static final Logger log = LoggerFactory.getLogger(LogCustomerNotifier.class);
 
     @Override
-    public void paymentFailed(Order order) {
-        log.info("Notify customer {}: payment for order {} failed", order.customerId(), order.id());
+    public void paymentFailed(Order order, String message) {
+        log.info("Notify customer {}: payment for order {} failed. {}", order.customerId(), order.id(), message);
     }
 }

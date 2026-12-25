@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PaymentServiceTest {
 
     private final List<String> notified = new ArrayList<>();
-    private final CustomerNotifier notifier = order -> notified.add(order.id());
+    private final List<String> messages = new ArrayList<>();
+    private final CustomerNotifier notifier = (order, message) -> { notified.add(order.id()); messages.add(message); };
     private final List<Duration> waits = new ArrayList<>();
     private final Backoff recordWait = waits::add;
 
@@ -65,5 +66,29 @@ class PaymentServiceTest {
         assertEquals(PaymentStatus.AWAITING_APPROVAL,
                 service.pay(new Order("o-8", "c-9", new BigDecimal("75000"), false, false, 4, true)));
         assertEquals(0, calls.get());
+    }
+
+    @Test
+    void the_customer_is_told_why_the_payment_failed() {
+        PaymentService declined = new PaymentService((id, amount) -> false, notifier, new ApprovalService(), recordWait);
+        declined.pay(new Order("o-9", "c-1", new BigDecimal("900"), true, false));
+
+        PaymentService slow = new PaymentService((id, amount) -> { throw new GatewayTimeoutException("slow"); },
+                notifier, new ApprovalService(), recordWait);
+        slow.pay(new Order("o-10", "c-1", new BigDecimal("900"), true, false));
+
+        assertEquals(List.of(FailureReason.DECLINED.message(), FailureReason.TIMEOUT.message()), messages);
+    }
+
+    @Test
+    void the_gateway_code_is_added_for_support() {
+        PaymentGateway gateway = new PaymentGateway() {
+            public boolean charge(String orderId, BigDecimal amount) { return false; }
+            public String lastErrorCode(String orderId) { return "05 DO_NOT_HONOUR"; }
+        };
+        new PaymentService(gateway, notifier, new ApprovalService(), recordWait)
+                .pay(new Order("o-11", "c-1", new BigDecimal("900"), true, false));
+
+        assertEquals(List.of(FailureReason.DECLINED.message() + " (gateway code: 05 DO_NOT_HONOUR)"), messages);
     }
 }
