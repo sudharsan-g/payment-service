@@ -15,8 +15,9 @@ public class PaymentController {
         this.payments = payments;
     }
 
+    /** Returns the payment details the confirmation page needs, not just the status. */
     @PostMapping
-    public PaymentStatus pay(@RequestBody Order order) {
-        return payments.pay(order);
+    public PaymentResult pay(@RequestBody Order order) {
+        return PaymentResult.of(order, payments.pay(order));
     }
 }
