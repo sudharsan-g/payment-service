@@ -1,0 +1,4 @@
+# Who may accept a GateMarshal drift on PRs into this branch: GitHub logins.
+# The PR author can never accept their own drifts. See the GateMarshal README, "Accepting a drift".
+reviewers:
+  - sganes14
