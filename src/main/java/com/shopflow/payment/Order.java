@@ -7,10 +7,15 @@ import java.math.BigDecimal;
  * order, so they don't have to verify it again.
  */
 public record Order(String id, String customerId, BigDecimal amount, boolean cardVerified,
-                    boolean managerApproved, int paidOrderCount, boolean savedCardVerified) {
+                    boolean managerApproved, int paidOrderCount, boolean savedCardVerified, String cardLast4) {
 
     public Order(String id, String customerId, BigDecimal amount, boolean cardVerified, boolean managerApproved) {
-        this(id, customerId, amount, cardVerified, managerApproved, 0, false);
+        this(id, customerId, amount, cardVerified, managerApproved, 0, false, null);
+    }
+
+    public Order(String id, String customerId, BigDecimal amount, boolean cardVerified, boolean managerApproved,
+                 int paidOrderCount, boolean savedCardVerified) {
+        this(id, customerId, amount, cardVerified, managerApproved, paidOrderCount, savedCardVerified, null);
     }
 
     /** Customers with 3 or more paid orders. */
