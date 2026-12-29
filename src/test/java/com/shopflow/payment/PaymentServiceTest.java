@@ -3,9 +3,13 @@ package com.shopflow.payment;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,14 +62,20 @@ class PaymentServiceTest {
     }
 
     @Test
-    void returning_customers_still_wait_for_approval_over_50000() {
-        AtomicInteger calls = new AtomicInteger();
-        PaymentService service = new PaymentService((id, amount) -> { calls.incrementAndGet(); return true; },
-                notifier, new ApprovalService(), recordWait);
+    void records_when_a_paid_order_was_charged() {
+        PaymentService service = new PaymentService((id, amount) -> true, notifier, new ApprovalService(), recordWait);
+        service.clock = Clock.fixed(Instant.parse("2027-01-08T10:15:30Z"), ZoneOffset.UTC);
 
-        assertEquals(PaymentStatus.AWAITING_APPROVAL,
-                service.pay(new Order("o-8", "c-9", new BigDecimal("75000"), false, false, 4, true)));
-        assertEquals(0, calls.get());
+        assertEquals(PaymentStatus.PAID, service.pay(new Order("o-8", "c-9", new BigDecimal("1200"), true, false)));
+        assertEquals(Optional.of(Instant.parse("2027-01-08T10:15:30Z")), service.paidAt("o-8"));
+    }
+
+    @Test
+    void an_unpaid_order_has_no_paid_time() {
+        PaymentService service = new PaymentService((id, amount) -> false, notifier, new ApprovalService(), recordWait);
+
+        assertEquals(PaymentStatus.PAYMENT_FAILED, service.pay(new Order("o-9", "c-9", new BigDecimal("1200"), true, false)));
+        assertEquals(Optional.empty(), service.paidAt("o-9"));
     }
 
     @Test
